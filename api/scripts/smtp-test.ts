@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-nocheck
 import nodemailer from 'nodemailer';
 
 const fields = {
