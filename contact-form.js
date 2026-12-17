@@ -38,6 +38,12 @@
         var data = _ref.data;
         if (!res.ok) throw new Error(data.error || 'Send failed');
         status.textContent = 'Thanks — we got your message and will reply by email.';
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+          event: 'contact_submit',
+          form_name: 'coformia_contact',
+          source_page: sourcePage,
+        });
         form.reset();
         if (window.turnstile) window.turnstile.reset();
       })

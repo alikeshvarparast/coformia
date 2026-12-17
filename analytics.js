@@ -1,11 +1,15 @@
 (function () {
-  var script = document.currentScript;
-  var domain = script && script.getAttribute('data-domain');
-  if (!domain) return;
-  if (navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+  var host = location.hostname;
+  if (host !== 'coformia.com' && host !== 'www.coformia.com') return;
+  var id = 'GTM-MSQDMCFG';
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = window.gtag || function () {
+    window.dataLayer.push(arguments);
+  };
+  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+  window.gtag('js', new Date());
   var s = document.createElement('script');
-  s.defer = true;
-  s.dataset.domain = domain;
-  s.src = 'https://plausible.io/js/script.js';
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(id);
   document.head.appendChild(s);
 })();
