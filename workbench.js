@@ -361,8 +361,11 @@
       : fields([['Plant', 'Plant A'], ['Lines', '4 · RFID tags installed'], ['Shifts', 'A 06–14 · B 14–22 · C 22–06'], ['Gateway', chip('ok', 'Online')]]))}</div>`));
 
   /* ================= PRODUCTS / SECTIONS ================= */
-  const tree = blocks => blocks.map(b => `<div class="side-head"><span>${b.h}</span><span>${b.c || ''}</span></div><ul class="tree">${b.items.map(([label, open, dot, lvl, count]) =>
-    `<li class="${lvl ? 'lvl' + lvl : ''}"${open ? ` data-open="${open}"` : ''}>${dot === '>' ? '<span class="chev">▾</span>' : dot ? `<span class="dot ${dot}"></span>` : ''}${label}${count ? `<span class="count">${count}</span>` : ''}</li>`).join('')}</ul>`).join('');
+  const tree = blocks => blocks.map(b => `<div class="side-head"><span>${b.h}</span><span>${b.c || ''}</span></div><ul class="tree" role="tree">${b.items.map(([label, open, dot, lvl, count]) =>
+    `<li class="${lvl ? 'lvl' + lvl : ''}" role="none">${open
+      ? `<button type="button" class="tree-item" role="treeitem" data-open="${open}">${dot === '>' ? '<span class="chev" aria-hidden="true">▾</span>' : dot ? `<span class="dot ${dot}" aria-hidden="true"></span>` : ''}<span>${esc(label)}</span>${count ? `<span class="count">${count}</span>` : ''}</button>`
+      : `<span class="tree-item is-static">${dot === '>' ? '<span class="chev" aria-hidden="true">▾</span>' : dot ? `<span class="dot ${dot}" aria-hidden="true"></span>` : ''}<span>${esc(label)}</span>${count ? `<span class="count">${count}</span>` : ''}</span>`
+    }</li>`).join('')}</ul>`).join('');
   const byCat = c => FORMULAS.filter(f => f.cat === c).map(f => [f.name, f.id, f.st[0] === 'info' ? 'warn' : f.st[0] === 'idle' ? 'idle' : f.st[0], 1]);
 
   const PRODUCTS = {
@@ -468,10 +471,20 @@
   }
   function markSidebar() {
     let marked = false;
-    $('sidebar').querySelectorAll('li[data-open]').forEach(li => { const on = !marked && li.dataset.open === state.active; li.classList.toggle('sel', on); if (on) marked = true; });
+    $('sidebar').querySelectorAll('.tree-item[data-open]').forEach(btn => {
+      const on = !marked && btn.dataset.open === state.active;
+      btn.classList.toggle('sel', on);
+      btn.setAttribute('aria-current', on ? 'true' : 'false');
+      if (on) marked = true;
+    });
   }
   function renderTabs() {
-    $('tabs').innerHTML = state.tabs.map(id => `<button type="button" class="tab" role="tab" data-tab="${id}" aria-selected="${id === state.active}">${V[id].title}<span class="x" data-close="${id}" title="Close tab" aria-label="Close ${V[id].title}">×</span></button>`).join('');
+    $('tabs').innerHTML = state.tabs.map(id => `<div class="tab-wrap"><button type="button" class="tab" role="tab" data-tab="${id}" aria-selected="${id === state.active}" tabindex="${id === state.active ? '0' : '-1'}">${esc(V[id].title)}</button><button type="button" class="tab-close" data-close="${id}" aria-label="Close ${esc(V[id].title)}">×</button></div>`).join('');
+    const picker = $('section-picker');
+    if (picker) {
+      const sections = [...prod().sections, { id: 'settings', label: 'Settings' }];
+      picker.innerHTML = sections.map(s => `<option value="${s.id}"${s.id === state.section ? ' selected' : ''}>${esc(s.label)}</option>`).join('');
+    }
     const act = $('tabs').querySelector('[aria-selected="true"]');
     if (act) {
       if (embed) {
@@ -509,9 +522,13 @@
     state.tabs.splice(i, 1);
     if (state.active === id) {
       const next = state.tabs[Math.max(i - 1, 0)];
-      if (next) { openView(next); return; }
+      if (next) { openView(next); $('tabs').querySelector(`[data-tab="${next}"]`)?.focus(); return; }
       state.active = null; renderTabs(); renderEditor(); markSidebar();
-    } else renderTabs();
+      $('section-picker')?.focus();
+    } else {
+      renderTabs();
+      $('tabs').querySelector(`[data-tab="${state.active}"]`)?.focus();
+    }
   }
   function loadProduct() {
     const p = prod();
@@ -560,6 +577,7 @@
     const sec = t.closest('[data-section]'); if (sec) { goSection(sec.dataset.section); return; }
     const cl = t.closest('[data-close]'); if (cl) { e.stopPropagation(); closeTab(cl.dataset.close); return; }
     const tab = t.closest('[data-tab]'); if (tab) { openView(tab.dataset.tab); return; }
+    const treeBtn = t.closest('.tree-item[data-open]'); if (treeBtn) { openView(treeBtn.dataset.open); return; }
     const sub = t.closest('[data-sub]');
     if (sub) { const g = sub.parentElement.dataset.subgroup; sub.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b === sub))); $('editor').querySelectorAll(`[data-subpanel="${g}"]`).forEach(p => p.hidden = p.dataset.idx !== sub.dataset.sub); return; }
     const tr = t.closest('[data-trend]'); if (tr) { trendKey = tr.dataset.trend; renderEditor(); return; }
@@ -582,7 +600,32 @@
   });
   app.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.kcard,.line-card')) { e.preventDefault(); openView(e.target.dataset.open); }
+    const tab = e.target.closest('[data-tab]');
+    if (tab && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End')) {
+      const tabs = [...$('tabs').querySelectorAll('[data-tab]')];
+      const i = tabs.indexOf(tab);
+      if (i < 0) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      openView(tabs[next].dataset.tab);
+      $('tabs').querySelector(`[data-tab="${tabs[next].dataset.tab}"]`)?.focus();
+    }
+    if ((tab || e.target.closest('[data-close]')) && (e.key === 'Delete' || e.key === 'Backspace')) {
+      const id = tab ? tab.dataset.tab : e.target.closest('[data-close]').dataset.close;
+      e.preventDefault();
+      closeTab(id);
+    }
+    const treeBtn = e.target.closest('.tree-item[data-open]');
+    if (treeBtn && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) {
+      const items = [...$('sidebar').querySelectorAll('.tree-item[data-open]')];
+      const i = items.indexOf(treeBtn);
+      if (i < 0) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+      items[next].focus();
+    }
   });
+  $('section-picker')?.addEventListener('change', e => goSection(e.target.value));
   app.addEventListener('input', e => {
     if (e.target.id === 'ph-input') { const v = parseFloat(e.target.value.replace(',', '.')); check.value = isNaN(v) ? null : v; refreshCheck(); }
   });

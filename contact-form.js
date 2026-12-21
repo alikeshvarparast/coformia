@@ -4,17 +4,67 @@
   var submit = document.getElementById('contact-submit');
   if (!form || !status) return;
 
+  var sending = false;
+  var widget = form.querySelector('.cf-turnstile');
+
+  function setStatus(text) {
+    status.textContent = text || '';
+  }
+
+  function resetTurnstile() {
+    if (window.turnstile) {
+      try { window.turnstile.reset(); } catch (e) {}
+    }
+  }
+
+  function firstInvalid() {
+    var fields = form.querySelectorAll('input, textarea, select');
+    for (var i = 0; i < fields.length; i++) {
+      var field = fields[i];
+      if (field.name === 'website') continue;
+      if (typeof field.checkValidity === 'function' && !field.checkValidity()) return field;
+    }
+    return null;
+  }
+
+  if (widget) {
+    widget.setAttribute('data-expired-callback', 'coformiaTurnstileExpired');
+    widget.setAttribute('data-error-callback', 'coformiaTurnstileError');
+    widget.setAttribute('data-timeout-callback', 'coformiaTurnstileExpired');
+  }
+
+  window.coformiaTurnstileExpired = function () {
+    setStatus('Verification expired. Complete the check again, then retry.');
+    resetTurnstile();
+  };
+  window.coformiaTurnstileError = function () {
+    setStatus('Verification failed to load. Retry the check, then send again.');
+    resetTurnstile();
+  };
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    status.textContent = 'Sending…';
-    if (submit) submit.disabled = true;
-    var fd = new FormData(form);
-    var token = window.turnstile ? window.turnstile.getResponse() : '';
-    if (!token) {
-      status.textContent = 'Complete the verification check, then try again.';
-      if (submit) submit.disabled = false;
+    if (sending) return;
+
+    var invalid = firstInvalid();
+    if (invalid) {
+      setStatus('Fill in the required fields before verification.');
+      invalid.focus();
+      if (typeof invalid.reportValidity === 'function') invalid.reportValidity();
       return;
     }
+
+    var token = window.turnstile ? window.turnstile.getResponse() : '';
+    if (!token) {
+      setStatus('Complete the verification check, then try again.');
+      resetTurnstile();
+      return;
+    }
+
+    sending = true;
+    setStatus('Sending…');
+    if (submit) submit.disabled = true;
+    var fd = new FormData(form);
     var sourcePage = form.getAttribute('data-source-page') || location.pathname + location.hash;
     fetch('/api/contact', {
       method: 'POST',
@@ -37,7 +87,7 @@
         var res = _ref.res;
         var data = _ref.data;
         if (!res.ok) throw new Error(data.error || 'Send failed');
-        status.textContent = 'Thanks — we got your message and will reply by email.';
+        setStatus('Thanks — we got your message and will reply by email.');
         window.dataLayer = window.dataLayer || [];
         window.dataLayer.push({
           event: 'contact_submit',
@@ -45,12 +95,14 @@
           source_page: sourcePage,
         });
         form.reset();
-        if (window.turnstile) window.turnstile.reset();
+        resetTurnstile();
       })
       .catch(function (err) {
-        status.textContent = err.message || 'Something went wrong. Email info@coformia.com directly.';
+        setStatus((err.message || 'Something went wrong.') + ' Your message is still here. Retry, or email info@coformia.com.');
+        resetTurnstile();
       })
       .finally(function () {
+        sending = false;
         if (submit) submit.disabled = false;
       });
   });

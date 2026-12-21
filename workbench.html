@@ -58,7 +58,10 @@
       <nav class="activity" aria-label="Sections" id="activity"></nav>
       <aside class="sidebar" id="sidebar"></aside>
       <div class="main">
-        <div class="tabs" id="tabs" role="tablist"></div>
+        <label class="section-picker-wrap">Section
+          <select id="section-picker" aria-label="Open a workbench section"></select>
+        </label>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Open pages"></div>
         <div class="editor" id="editor"></div>
       </div>
       <aside class="chat" id="chat" aria-label="AI assistant" hidden>
