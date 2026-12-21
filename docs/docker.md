@@ -1,6 +1,6 @@
 # Coformia (Docker)
 
-Static site + contact API on loopback **8102**. Public via CountIn tunnel (`coformia.sspi.trade`) or point **coformia.com** origin to this host.
+Static site + contact API on loopback **8102** (`coformia-web` + `coformia-api`), served publicly via its dedicated `cloudflared-coformia` tunnel (`coformia.com`, `www.coformia.com`, `keshvarco.com`, `www.keshvarco.com` → `http://127.0.0.1:8102`). Independent of CountIn.
 
 ## Run
 
@@ -28,19 +28,13 @@ Site key is in HTML (`0x4AAAAAAFFvq98oyGzG7UCt`). Copy matching **secret** from 
 
 In Cloudflare: remove or disable **keshvarco** Worker routes for `coformia.com` / aliases, then point DNS to this server (tunnel or A record). Until then, production HTML may still come from Workers.
 
-## Auto-deploy (GitHub push)
+## Deploy / Rebuild
 
-Push to `main` on `alikeshvarparast/coformia` triggers a rebuild on this host via the shared CountIn webhook receiver.
-
-1. Secrets live in `/opt/docker/countin/.env.webhook` (`COFORMIA_WEBHOOK_SECRET`, etc.).
-2. Public URL: `https://coformia.com/hooks/github` (nginx on `:8102` → webhook `:8096`).
-3. Register or refresh the hook (needs `gh auth refresh -h github.com -s admin:repo_hook` once):
+Public webhook proxying from `coformia-web` to CountIn `:8096` has been removed (decoupled per `CFM-003` / `CTN-049`). Rebuild manually or from CI on the host:
 
 ```bash
-/opt/docker/coformia/scripts/register-github-webhook.sh
+/opt/docker/coformia/scripts/rebuild-from-github.sh
 ```
-
-Manual rebuild: `/opt/docker/coformia/scripts/rebuild-from-github.sh`
 
 ## Cache and HTML assembly
 
