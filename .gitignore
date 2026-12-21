@@ -6,3 +6,4 @@ banner/dist/
 .deployed-sha
 .DS_Store
 .cursor/mcp.json
+dist/
